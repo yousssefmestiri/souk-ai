@@ -7,9 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
-import { Layers, ArrowLeft, Save, ImagePlus } from 'lucide-react';
+import { Layers, ArrowLeft, Save, ImagePlus, ChevronDown } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { createFormData, prepareFormDataRequest } from '@/services/apiService';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 
 const CategoryCreate = () => {
     const { t } = useTranslation();
@@ -134,12 +141,32 @@ const CategoryCreate = () => {
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-2">
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Parent Category</Label>
-                                    <select value={formData.parent_id} onChange={(e) => handleChange('parent_id', e.target.value)} className="w-full h-12 bg-muted/30 border border-border/50 rounded-xl px-4">
-                                        <option value="">{t('admin.categories.form.noParent') || 'No Parent (Root)'}</option>
-                                        {allCategories.map(cat => (
-                                            <option key={cat.id} value={cat.id}>{cat.name_fr}</option>
-                                        ))}
-                                    </select>
+                                    <Select 
+                                        value={formData.parent_id || "root"} 
+                                        onValueChange={(value) => handleChange('parent_id', value === "root" ? "" : value)}
+                                    >
+                                        <SelectTrigger className="h-12 bg-muted/30 border-border/50 rounded-xl">
+                                            <SelectValue placeholder={t('admin.categories.form.noParent') || 'No Parent (Root)'} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="root">
+                                                <div className="flex items-center gap-2">
+                                                    <Layers size={14} className="text-muted-foreground" />
+                                                    <span>{t('admin.categories.form.noParent') || 'No Parent (Root)'}</span>
+                                                </div>
+                                            </SelectItem>
+                                            {allCategories.map(cat => (
+                                                <SelectItem key={cat.id} value={cat.id}>
+                                                    <div className="flex items-center gap-2">
+                                                        <div className="w-4 h-4 rounded bg-primary/10 flex items-center justify-center">
+                                                            <Layers size={10} className="text-primary" />
+                                                        </div>
+                                                        <span>{cat.name_fr}</span>
+                                                    </div>
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
                                 <div className="space-y-2">
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Icon</Label>

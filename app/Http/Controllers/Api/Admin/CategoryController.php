@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class CategoryController extends Controller
 {
@@ -16,7 +18,17 @@ class CategoryController extends Controller
     public function index()
     {
         // Get top-level categories with their immediate children
-        $categories = Category::with('children')->whereNull('parent_id')->get();
+        $categories = Category::with('children')
+            ->whereNull('parent_id');
+
+        if ($this->supportsPositioning()) {
+            $categories->orderBy('position');
+        }
+
+        $categories = $categories
+            ->orderBy('name_fr')
+            ->get();
+
         return response()->json($categories);
     }
 
@@ -38,6 +50,10 @@ class CategoryController extends Controller
 
         $data = $request->except(['logo', 'cover']);
         $data['slug'] = Str::slug($request->name_en) . '-' . uniqid();
+
+        if ($this->supportsPositioning()) {
+            $data['position'] = Category::where('parent_id', $request->parent_id)->max('position') + 1;
+        }
 
         if ($request->hasFile('logo')) {
             $path = $request->file('logo')->store('categories/logos', 'public');
@@ -79,6 +95,7 @@ class CategoryController extends Controller
         ]);
 
         $data = $request->except(['logo', 'cover']);
+        $parentChanged = $request->has('parent_id') && $request->parent_id !== $category->parent_id;
 
         if ($request->hasFile('logo')) {
             if ($category->logo) {
@@ -98,6 +115,10 @@ class CategoryController extends Controller
 
         if ($request->has('name_en') && $request->name_en !== $category->name_en) {
             $data['slug'] = Str::slug($request->name_en) . '-' . uniqid();
+        }
+
+        if ($parentChanged && $this->supportsPositioning()) {
+            $data['position'] = Category::where('parent_id', $request->parent_id)->max('position') + 1;
         }
 
         $category->update($data);
@@ -131,6 +152,60 @@ class CategoryController extends Controller
      */
     public function list()
     {
-        return response()->json(Category::all(['id', 'name_en', 'name_fr', 'name_ar', 'parent_id', 'slug', 'isActive', 'logo']));
+        $query = Category::query();
+
+        if ($this->supportsPositioning()) {
+            $query->orderBy('position');
+        }
+
+        $columns = ['id', 'name_en', 'name_fr', 'name_ar', 'parent_id', 'slug', 'isActive', 'logo'];
+
+        if ($this->supportsPositioning()) {
+            $columns[] = 'position';
+        }
+
+        return response()->json(
+            $query->orderBy('name_fr')->get($columns)
+        );
+    }
+
+    public function reorder(Request $request)
+    {
+        if (! $this->supportsPositioning()) {
+            return response()->json([
+                'message' => 'Category ordering is unavailable until the position migration is applied.',
+            ], 409);
+        }
+
+        $validated = $request->validate([
+            'parent_id' => 'nullable',
+            'ordered_ids' => ['required', 'array', 'min:1'],
+            'ordered_ids.*' => ['required', 'uuid', Rule::exists('categories', 'id')],
+        ]);
+
+        $categories = Category::whereIn('id', $validated['ordered_ids'])->get(['id', 'parent_id'])->keyBy('id');
+
+        if ($categories->count() !== count($validated['ordered_ids'])) {
+            return response()->json(['message' => 'Some categories were not found.'], 422);
+        }
+
+        foreach ($validated['ordered_ids'] as $categoryId) {
+            if (($categories[$categoryId]->parent_id ?? null) !== $validated['parent_id']) {
+                return response()->json(['message' => 'Categories must share the same parent to be reordered.'], 422);
+            }
+        }
+
+        foreach ($validated['ordered_ids'] as $index => $categoryId) {
+            Category::whereKey($categoryId)->update(['position' => $index + 1]);
+        }
+
+        return response()->json(['message' => 'Categories reordered successfully.']);
+    }
+
+    protected function supportsPositioning(): bool
+    {
+        static $supportsPositioning;
+
+        return $supportsPositioning ??= Schema::hasColumn('categories', 'position');
     }
 }

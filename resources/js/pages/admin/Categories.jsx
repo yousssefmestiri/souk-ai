@@ -7,26 +7,197 @@ import AdminPageLayout from '@/components/shared/AdminPageLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
+    Plus, Pencil, Trash2, Search, Layers,
+    CheckCircle2, XCircle, ChevronDown, ChevronRight, FolderTree,
+    FolderOpen, Eye, RefreshCw, List
+} from 'lucide-react';
+import {
     Table,
     TableBody,
     TableCell,
     TableHead,
     TableHeader,
     TableRow,
-} from '@/components/ui/table';
-import {
-    Plus, Pencil, Trash2, Search, Layers, Image as ImageIcon,
-    CheckCircle2, XCircle, ChevronRight, Activity, Eye
-} from 'lucide-react';
+} from "@/components/ui/table";
+import Modal from '@/components/shared/Modal';
+import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+    DndContext,
+
+    KeyboardSensor,
+    PointerSensor,
+    useSensor,
+    useSensors,
+    DragOverlay,
+    closestCorners,
+} from '@dnd-kit/core';
+import { restrictToWindowEdges } from '@dnd-kit/modifiers';
+import {
+    arrayMove,
+    SortableContext,
+    sortableKeyboardCoordinates,
+    verticalListSortingStrategy,
+    useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { cn } from '@/lib/utils';
+import { useSidebar } from '@/context/SidebarContext';
+
+const flattenCategories = (items, parent = null) => {
+    let flat = [];
+    if (!items) return flat;
+    items.forEach(item => {
+        flat.push({
+            ...item,
+            parentName: parent ? parent.name_fr : '-',
+            parentId: parent ? parent.id : null
+        });
+        if (item.children && item.children.length > 0) {
+            flat = flat.concat(flattenCategories(item.children, item));
+        }
+    });
+    return flat;
+};
+
+const CategoryRow = ({ category, navigate, handleViewChildren, handleEdit, handleDelete, isOverlay = false, ...props }) => {
+    return (
+        <TableRow 
+            {...props}
+            className={cn(
+                "group transition-all duration-300 border-border/40",
+                !isOverlay && "hover:bg-primary/5",
+                isOverlay && "bg-background/80 backdrop-blur-md shadow-2xl border-primary/20 scale-[1.02] cursor-grabbing",
+            )}
+        >
+            <TableCell className="w-12">
+                <div 
+                    className={cn(
+                        "p-2 text-muted-foreground transition-colors",
+                        isOverlay ? "cursor-grabbing text-primary" : "cursor-grab hover:text-primary"
+                    )}
+                >
+                    <Layers size={18} />
+                </div>
+            </TableCell>
+            <TableCell className="w-16">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center overflow-hidden border border-primary/10">
+                    {category.logo ? (
+                        <img
+                            src={`/storage/${category.logo}`}
+                            alt=""
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <FolderTree size={18} className="text-primary" />
+                    )}
+                </div>
+            </TableCell>
+            <TableCell>
+                <div className="min-w-[150px] text-start">
+                    <p className="font-bold text-foreground text-sm leading-tight">{category.name_fr}</p>
+                    <p className="text-[10px] text-muted-foreground font-medium">{category.name_ar}</p>
+                </div>
+            </TableCell>
+            <TableCell>
+                {category.parentName !== '-' ? (
+                    <Badge variant="outline" className="text-[10px] font-medium bg-secondary/5 border-secondary/20 text-secondary italic">
+                        {category.parentName}
+                    </Badge>
+                ) : (
+                    <span className="text-[10px] text-muted-foreground/40 font-black uppercase tracking-tighter">Root</span>
+                )}
+            </TableCell>
+            <TableCell>
+                <code className="text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">/{category.slug}</code>
+            </TableCell>
+            <TableCell>
+                {category.isActive ? (
+                    <Badge variant="success" className="text-[10px]">Active</Badge>
+                ) : (
+                    <Badge variant="destructive" className="text-[10px]">Inactive</Badge>
+                )}
+            </TableCell>
+            <TableCell className="text-right">
+                {!isOverlay && (
+                    <div className="flex justify-end gap-1">
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0 rounded-lg text-blue-500 hover:bg-blue-50"
+                            onClick={() => handleViewChildren(category)}
+                        >
+                            <Eye size={14} />
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0 rounded-lg text-amber-500 hover:bg-amber-50"
+                            onClick={() => handleEdit(category)}
+                        >
+                            <Pencil size={14} />
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0 rounded-lg text-rose-500 hover:bg-rose-50"
+                            onClick={() => handleDelete(category)}
+                        >
+                            <Trash2 size={14} />
+                        </Button>
+                    </div>
+                )}
+            </TableCell>
+        </TableRow>
+    );
+};
+
+const SortableRow = ({ category, navigate, handleViewChildren, handleEdit, handleDelete }) => {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging
+    } = useSortable({ id: category.id });
+
+    const style = {
+        transform: CSS.Translate.toString(transform),
+        transition,
+        opacity: isDragging ? 0.3 : 1,
+    };
+
+    return (
+        <CategoryRow 
+            ref={setNodeRef} 
+            style={style} 
+            category={category} 
+            navigate={navigate}
+            handleViewChildren={handleViewChildren}
+            handleEdit={handleEdit}
+            handleDelete={handleDelete}
+            {...attributes} 
+            {...listeners} 
+        />
+    );
+};
+
+
 
 const Categories = () => {
     const { t } = useTranslation();
     const navigate = useNavigate();
+    const { collapseSidebar, expandSidebar } = useSidebar();
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(false);
     const [search, setSearch] = useState('');
     const [viewingCategory, setViewingCategory] = useState(null);
+    const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+
+    useEffect(() => {
+        collapseSidebar();
+    }, []);
 
     const fetchCategories = async () => {
         setLoading(true);
@@ -62,21 +233,68 @@ const Categories = () => {
         navigate(`/dashboard/categories/${category.id}/edit`);
     };
 
-    const filteredCategories = categories.filter(cat =>
-        cat.name_en?.toLowerCase().includes(search.toLowerCase()) ||
-        cat.name_fr?.toLowerCase().includes(search.toLowerCase())
+    const flatCategories = flattenCategories(categories);
+
+    const filteredCategories = flatCategories.filter(category => {
+        const searchTerm = search.toLowerCase();
+        return (
+            category.name_en?.toLowerCase().includes(searchTerm) ||
+            category.name_fr?.toLowerCase().includes(searchTerm) ||
+            category.slug?.toLowerCase().includes(searchTerm) ||
+            category.parentName?.toLowerCase().includes(searchTerm)
+        );
+    });
+
+    const [activeCategory, setActiveCategory] = useState(null);
+
+    const sensors = useSensors(
+        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
     );
+
+    const handleDragStart = (event) => {
+        const { active } = event;
+        const category = categories.find(c => c.id === active.id);
+        setActiveCategory(category);
+    };
+
+    const handleDragEnd = async (event) => {
+        const { active, over } = event;
+        setActiveCategory(null);
+        if (!over || active.id === over.id) return;
+
+        const oldIndex = categories.findIndex(c => c.id === active.id);
+        const newIndex = categories.findIndex(c => c.id === over.id);
+
+        const newCategories = arrayMove(categories, oldIndex, newIndex);
+        setCategories(newCategories);
+
+        try {
+            await api.post('/admin/categories/reorder', {
+                ids: newCategories.map(c => c.id)
+            });
+        } catch (error) {
+            console.error("Error reordering categories:", error);
+            fetchCategories();
+        }
+    };
+
+    const handleViewChildren = (category) => {
+        setViewingCategory(category);
+        setIsViewModalOpen(true);
+    };
 
     return (
         <AdminPageLayout
             title={t('admin.categories.title') || "Categories"}
-            subtitle={t('admin.categories.subtitle') || "Manage product categories"}
+            subtitle={t('admin.categories.subtitle') || "Manage product categories hierarchy"}
             icon={Layers}
             onAdd={handleAdd}
             addLabel={t('admin.categories.add') || "Add Category"}
         >
-            <div className="space-y-6 text-start">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-6">
+                {/* Toolbar */}
+                <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
                     <div className="relative flex-1 max-w-md group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground group-focus-within:text-primary transition-colors" size={18} />
                         <Input
@@ -86,131 +304,158 @@ const Categories = () => {
                             className="pl-12 h-12 bg-card border-border/60 rounded-2xl"
                         />
                     </div>
+
+                    <div className="flex gap-2">
+                        <Button variant="outline" size="sm" onClick={fetchCategories} className="rounded-xl h-12 px-4 gap-2 font-bold">
+                            <RefreshCw size={16} />
+                            Refresh
+                        </Button>
+                    </div>
                 </div>
 
-                <CardBox className="p-0 border-border/50 rounded-[32px] overflow-hidden">
-                    <Table>
-                        <TableHeader className="bg-muted/30">
-                            <TableRow className="border-border/50">
-                                <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">{t('admin.categories.table.name') || "NAME"}</TableHead>
-                                <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">{t('admin.categories.table.slug') || "SLUG"}</TableHead>
-                                <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">{t('admin.categories.table.status') || "STATUS"}</TableHead>
-                                <TableHead className="py-5 px-6 text-end text-[11px] font-black uppercase tracking-widest text-muted-foreground">{t('admin.categories.table.actions') || "ACTIONS"}</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            <AnimatePresence mode="popLayout">
-                                {loading ? (
-                                    <TableRow>
-                                        <TableCell colSpan={4} className="h-32 text-center">
-                                            <div className="flex items-center justify-center gap-2 text-muted-foreground font-bold">
-                                                <Activity className="w-5 h-5 animate-spin text-primary" />
-                                                {t('admin.common.loading')}
-                                            </div>
-                                        </TableCell>
+                <CardBox className="overflow-hidden border-border/50 rounded-[32px]">
+                    {loading ? (
+                        <div className="flex items-center justify-center py-20">
+                            <div className="text-center">
+                                <RefreshCw className="w-12 h-12 animate-spin text-primary mx-auto mb-4" />
+                                <p className="text-muted-foreground font-bold uppercase tracking-widest text-[10px]">Loading categories...</p>
+                            </div>
+                        </div>
+                    ) : filteredCategories.length === 0 ? (
+                        <div className="text-center py-20">
+                            <FolderTree className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-30" />
+                            <p className="text-muted-foreground font-bold uppercase tracking-widest text-xs">
+                                {search ? 'No matching categories found' : 'No categories yet'}
+                            </p>
+                        </div>
+                    ) : (
+                        <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCorners}
+                            onDragStart={handleDragStart}
+                            onDragEnd={handleDragEnd}
+                        >
+                            <Table>
+                                <TableHeader className="bg-muted/30">
+                                    <TableRow className="border-border/50">
+                                        <TableHead className="w-12"></TableHead>
+                                        <TableHead className="w-16 py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Icon</TableHead>
+                                        <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Name</TableHead>
+                                        <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Parent</TableHead>
+                                        <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Slug</TableHead>
+                                        <TableHead className="py-5 px-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Status</TableHead>
+                                        <TableHead className="py-5 px-6 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground">Actions</TableHead>
                                     </TableRow>
-                                ) : filteredCategories.map((category) => (
-                                    <React.Fragment key={category.id}>
-                                        <motion.tr 
-                                            initial={{ opacity: 0, y: 10 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            exit={{ opacity: 0, scale: 0.95 }}
-                                            className="group hover:bg-primary/5 border-border/40 transition-colors"
-                                        >
-                                            <TableCell className="py-4 px-6">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-12 h-12 rounded-xl bg-muted overflow-hidden flex items-center justify-center border border-border/50">
-                                                        {category.logo ? (
-                                                            <img src={`/storage/${category.logo}`} alt="" className="w-full h-full object-cover" />
-                                                        ) : (
-                                                            <ImageIcon className="text-muted-foreground" size={20} />
-                                                        )}
-                                                    </div>
-                                                    <div>
-                                                        <p className="font-black text-foreground tracking-tight">{category.name_fr}</p>
-                                                        <p className="text-[10px] font-bold text-muted-foreground uppercase">{category.name_en}</p>
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="py-4 px-6 font-mono text-[10px] text-muted-foreground">{category.slug}</TableCell>
-                                            <TableCell className="py-4 px-6">
-                                                {category.isActive ? (
-                                                    <div className="flex items-center gap-2 text-emerald-500 font-bold text-xs uppercase">
-                                                        <CheckCircle2 size={14} /> {t('admin.categories.table.active') || "Active"}
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex items-center gap-2 text-red-500 font-bold text-xs uppercase">
-                                                        <XCircle size={14} /> {t('admin.categories.table.inactive') || "Inactive"}
-                                                    </div>
-                                                )}
-                                            </TableCell>
-                                            <TableCell className="py-4 px-6 text-end">
-                                                <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl text-secondary hover:bg-secondary/20" onClick={() => setViewingCategory(category)}>
-                                                        <Eye size={18} />
-                                                    </Button>
-                                                    <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl text-primary hover:bg-primary/20" onClick={() => handleEdit(category)}>
-                                                        <Pencil size={18} />
-                                                    </Button>
-                                                    <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl text-red-500 hover:bg-red-500/20" onClick={() => handleDelete(category)}>
-                                                        <Trash2 size={18} />
-                                                    </Button>
-                                                </div>
-                                            </TableCell>
-                                        </motion.tr>
-
-                                        {category.children?.map(child => (
-                                            <motion.tr 
-                                                key={child.id}
-                                                initial={{ opacity: 0 }}
-                                                animate={{ opacity: 1 }}
-                                                className="group hover:bg-primary/5 border-border/40 bg-muted/5"
-                                            >
-                                                <TableCell className="py-3 px-6 pl-14">
-                                                    <div className="flex items-center gap-3">
-                                                        <ChevronRight size={14} className="text-muted-foreground" />
-                                                        <div className="w-8 h-8 rounded-lg bg-muted overflow-hidden border border-border/50">
-                                                            {child.logo && <img src={`/storage/${child.logo}`} alt="" className="w-full h-full object-cover" />}
-                                                        </div>
-                                                        <p className="font-bold text-sm text-foreground/80 tracking-tight">{child.name_fr}</p>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="py-3 px-6 font-mono text-[10px] text-muted-foreground">{child.slug}</TableCell>
-                                                <TableCell className="py-3 px-6">
-                                                    {child.isActive ? (
-                                                        <div className="w-2 h-2 rounded-full bg-emerald-500 mx-auto" />
-                                                    ) : (
-                                                        <div className="w-2 h-2 rounded-full bg-red-500 mx-auto" />
-                                                    )}
-                                                </TableCell>
-                                                <TableCell className="py-3 px-6 text-end">
-                                                    <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-lg text-secondary hover:bg-secondary/20" onClick={() => setViewingCategory(child)}>
-                                                            <Eye size={14} />
-                                                        </Button>
-                                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-lg text-primary hover:bg-primary/20" onClick={() => handleEdit(child)}>
-                                                            <Pencil size={14} />
-                                                        </Button>
-                                                        <Button size="icon" variant="ghost" className="h-7 w-7 rounded-lg text-red-500 hover:bg-red-500/20" onClick={() => handleDelete(child)}>
-                                                            <Trash2 size={14} />
-                                                        </Button>
-                                                    </div>
-                                                </TableCell>
-                                            </motion.tr>
+                                </TableHeader>
+                                <TableBody>
+                                    <SortableContext 
+                                        items={filteredCategories.map(c => c.id)} 
+                                        strategy={verticalListSortingStrategy}
+                                    >
+                                        {filteredCategories.map((category) => (
+                                            <SortableRow 
+                                                key={category.id} 
+                                                category={category} 
+                                                navigate={navigate}
+                                                handleViewChildren={handleViewChildren}
+                                                handleEdit={handleEdit}
+                                                handleDelete={handleDelete}
+                                            />
                                         ))}
-                                    </React.Fragment>
-                                ))}
-                            </AnimatePresence>
-                            {!loading && filteredCategories.length === 0 && (
-                                <TableRow>
-                                    <TableCell colSpan={4} className="py-20 text-center text-muted-foreground font-bold uppercase tracking-widest text-xs">
-                                        {t('admin.categories.messages.noCategories') || "No categories found"}
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                                    </SortableContext>
+                                </TableBody>
+                            </Table>
+
+                            <DragOverlay modifiers={[restrictToWindowEdges]}>
+                                {activeCategory ? (
+                                    <div className="w-full bg-card/80 backdrop-blur-md rounded-2xl border border-primary/20 shadow-2xl">
+                                        <Table>
+                                            <TableBody>
+                                                <CategoryRow 
+                                                    category={activeCategory} 
+                                                    isOverlay 
+                                                />
+                                            </TableBody>
+                                        </Table>
+                                    </div>
+                                ) : null}
+                            </DragOverlay>
+                        </DndContext>
+                    )}
                 </CardBox>
+
+                {/* View Children Modal */}
+                <Modal
+                    isOpen={isViewModalOpen}
+                    onClose={() => setIsViewModalOpen(false)}
+                    title={`Subcategories of ${viewingCategory?.name_fr}`}
+                    subtitle="List of direct child categories for this category"
+                    icon={List}
+                    maxWidth="max-w-2xl"
+                >
+                    <div className="mt-2">
+                        {viewingCategory?.children && viewingCategory.children.length > 0 ? (
+                            <div className="space-y-3">
+                                {viewingCategory.children.map((child) => (
+                                    <div
+                                        key={child.id}
+                                        className="flex items-center justify-between p-4 rounded-2xl border border-border/50 bg-muted/20 hover:bg-muted/40 transition-all hover:scale-[1.01]"
+                                    >
+                                        <div className="flex items-center gap-4">
+                                            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                                                {child.logo ? (
+                                                    <img src={`/storage/${child.logo}`} className="w-full h-full object-cover rounded-xl" />
+                                                ) : (
+                                                    <FolderTree size={18} className="text-primary" />
+                                                )}
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-black text-foreground">{child.name_fr}</p>
+                                                <code className="text-[10px] text-muted-foreground bg-muted/50 px-1.5 py-0.5 rounded">/{child.slug}</code>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            {child.isActive ? (
+                                                <Badge variant="success" className="text-[10px]">Active</Badge>
+                                            ) : (
+                                                <Badge variant="destructive" className="text-[10px]">Inactive</Badge>
+                                            )}
+                                            <Button 
+                                                size="sm" 
+                                                color="warning" 
+                                                className="h-9 w-9 p-0 rounded-lg" 
+                                                onClick={() => {
+                                                    handleEdit(child);
+                                                    setIsViewModalOpen(false);
+                                                }}
+                                            >
+                                                <Pencil size={14} />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="text-center py-16 border-2 border-dashed border-border/40 rounded-3xl bg-muted/5">
+                                <div className="w-16 h-16 bg-muted/30 rounded-full flex items-center justify-center mx-auto mb-4">
+                                    <FolderOpen className="w-8 h-8 text-muted-foreground opacity-40" />
+                                </div>
+                                <p className="text-muted-foreground font-bold uppercase tracking-widest text-xs">No subcategories found.</p>
+                                <Button
+                                    variant="link"
+                                    className="mt-4 text-primary font-bold"
+                                    onClick={() => {
+                                        navigate(`/dashboard/categories/create?parent=${viewingCategory?.id}`);
+                                        setIsViewModalOpen(false);
+                                    }}
+                                >
+                                    <Plus size={16} className="mr-1" />
+                                    Create the first one
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+                </Modal>
             </div>
         </AdminPageLayout>
     );

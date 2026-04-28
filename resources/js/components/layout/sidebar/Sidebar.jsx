@@ -8,7 +8,7 @@ import SidebarContent from './SidebarItems';
 import * as Icons from 'lucide-react';
 import { motion } from 'framer-motion';
 
-const renderSidebarItems = (items, currentPath, isDarkMode, userRole, t, isRTL = false, onClose = () => {}) => {
+const renderSidebarItems = (items, currentPath, isDarkMode, userRole, t, isRTL = false, onClose = () => {}, isCollapsed = false) => {
   const filteredItems = items.filter(item => !item.roles || item.roles.includes(userRole));
   
   if (filteredItems.length === 0) return null;
@@ -21,9 +21,10 @@ const renderSidebarItems = (items, currentPath, isDarkMode, userRole, t, isRTL =
     const translationKey = `sidebar.${item.name.charAt(0).toLowerCase()}${item.name.slice(1).replace(/\s+/g, '')}`;
 
     return (
-      <div onClick={onClose} key={index} className="px-3">
+      <div onClick={onClose} key={index} className={isCollapsed ? 'px-2' : 'px-3'}>
         <Link
           to={item.url || '#'}
+          title={isCollapsed ? t(translationKey) : ''}
           className={`
             relative flex items-center gap-3 px-4 py-3.5 rounded-2xl mb-1
             transition-all duration-300 group
@@ -32,6 +33,7 @@ const renderSidebarItems = (items, currentPath, isDarkMode, userRole, t, isRTL =
               : 'text-foreground hover:text-primary'
             }
             ${isRTL ? 'flex-row-reverse text-right' : ''}
+            ${isCollapsed ? 'justify-center px-0 h-12 w-12 mx-auto' : ''}
           `}
         >
           {isSelected && (
@@ -43,17 +45,19 @@ const renderSidebarItems = (items, currentPath, isDarkMode, userRole, t, isRTL =
             />
           )}
 
-          <div className="relative z-10 flex items-center gap-3 w-full">
+          <div className={`relative z-10 flex items-center gap-3 ${isCollapsed ? 'justify-center' : 'w-full'}`}>
             <IconComponent 
                 size={22} 
                 className={`transition-all duration-300 ${isSelected ? 'text-primary scale-110' : 'text-muted-foreground group-hover:text-primary group-hover:scale-110'}`} 
                 strokeWidth={isSelected ? 2.5 : 2}
             />
-            <span className={`truncate flex-1 text-sm font-bold tracking-tight transition-colors ${isSelected ? 'text-primary' : 'text-foreground/80 group-hover:text-primary'}`}>
-                {t(translationKey)}
-            </span>
+            {!isCollapsed && (
+              <span className={`truncate flex-1 text-sm font-bold tracking-tight transition-colors ${isSelected ? 'text-primary' : 'text-foreground/80 group-hover:text-primary'}`}>
+                  {t(translationKey)}
+              </span>
+            )}
             
-            {isSelected && (
+            {!isCollapsed && isSelected && (
                 <motion.div 
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
@@ -67,7 +71,7 @@ const renderSidebarItems = (items, currentPath, isDarkMode, userRole, t, isRTL =
   });
 };
 
-const Sidebar = ({ onClose }) => {
+const Sidebar = ({ onClose, isCollapsed = false }) => {
   const location = useLocation();
   const pathname = location.pathname;
   const { isDarkMode, language } = useTheme();
@@ -77,21 +81,23 @@ const Sidebar = ({ onClose }) => {
   const isRTL = language === 'ar';
 
   return (
-    <aside className={`fixed top-0 z-40 h-screen w-[280px] ${isRTL ? 'right-0 border-l' : 'left-0 border-r'} bg-background transition-all duration-500 border-border/60`}>
+    <aside className={`fixed top-0 z-40 h-screen transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-[280px]'} ${isRTL ? 'right-0 border-l' : 'left-0 border-r'} bg-background border-border/60`}>
       {/* Logo Section */}
-      <div className="flex items-center h-24 px-8">
+      <div className={`flex items-center h-24 transition-all duration-300 ${isCollapsed ? 'px-0 justify-center' : 'px-8'}`}>
         <Link to="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white shadow-lg shadow-primary/20 group-hover:rotate-12 transition-transform duration-500">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white shadow-lg shadow-primary/20 group-hover:rotate-12 transition-transform duration-500 flex-shrink-0">
             <Icons.Zap size={22} fill="white" />
           </div>
-          <div className="flex flex-col">
-            <span className="text-xl font-black text-foreground tracking-tighter">
-                Souk AI
-            </span>
-            <span className="text-[10px] font-bold text-primary uppercase tracking-widest -mt-1 opacity-80">
-                Dashboard
-            </span>
-          </div>
+          {!isCollapsed && (
+            <div className="flex flex-col">
+              <span className="text-xl font-black text-foreground tracking-tighter">
+                  Souk AI
+              </span>
+              <span className="text-[10px] font-bold text-primary uppercase tracking-widest -mt-1 opacity-80">
+                  Dashboard
+              </span>
+            </div>
+          )}
         </Link>
       </div>
 
@@ -106,10 +112,15 @@ const Sidebar = ({ onClose }) => {
 
             return (
               <div key={index} className="mb-6">
-                {section.heading && (
+                {section.heading && !isCollapsed && (
                   <h3 className={`px-8 text-[11px] font-black uppercase tracking-[0.2em] mb-4 text-muted-foreground/60`}>
                     {t(sectionKey)}
                   </h3>
+                )}
+                {isCollapsed && section.heading && (
+                  <div className="w-full flex justify-center mb-4">
+                    <div className="w-8 h-[1px] bg-border/40" />
+                  </div>
                 )}
                 <div className="space-y-1">
                   {renderSidebarItems(
@@ -119,7 +130,8 @@ const Sidebar = ({ onClose }) => {
                     userRole,
                     t,
                     isRTL,
-                    onClose
+                    onClose,
+                    isCollapsed
                   )}
                 </div>
               </div>

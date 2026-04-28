@@ -32,6 +32,7 @@ import AdminProducts from './pages/admin/Products';
 import ProductCreate from './pages/admin/ProductCreate';
 import ProductEdit from './pages/admin/ProductEdit';
 import AdminOrders from './pages/admin/Orders';
+import OrderItemDetails from './pages/admin/OrderItemDetails';
 import Parameters from './pages/admin/Parameters';
 // Store pages
 import StoreProducts from './pages/store/Products';
@@ -80,6 +81,8 @@ const RoleBasedProfile = () => {
 /** Renders child routes under `/dashboard` without extra UI (avoids `/dashboard/*` swallowing `/dashboard/login`). */
 const DashboardBranch = () => <Outlet />;
 
+import { SidebarProvider } from './context/SidebarContext';
+
 const App = () => {
     return (
         <Router>
@@ -111,6 +114,7 @@ const App = () => {
                         <Route path="products/create" element={<RoleBasedProductCreate />} />
                         <Route path="products/:id/edit" element={<RoleBasedProductEdit />} />
                         <Route path="orders" element={<RoleBasedOrders />} />
+                        <Route path="order-items/:orderId" element={<OrderItemDetails />} />
                         <Route path="analytics" element={<div className="p-6 text-link">Analytics Page (Work in Progress)</div>} />
                         <Route path="parameters" element={<Parameters />} />
                         <Route path="settings" element={<div className="p-6 text-link">Settings Page (Work in Progress)</div>} />
@@ -132,7 +136,9 @@ if (rootElement) {
         <ThemeProvider>
             <NotificationProvider>
                 <AuthProvider>
-                    <App />
+                    <SidebarProvider>
+                        <App />
+                    </SidebarProvider>
                 </AuthProvider>
             </NotificationProvider>
         </ThemeProvider>

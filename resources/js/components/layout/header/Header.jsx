@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 
-const Header = ({ onMenuClick }) => {
+const Header = ({ onMenuClick, isSidebarCollapsed, onToggleSidebar }) => {
   const navigate = useNavigate();
   const { isDarkMode, toggleTheme, language, changeLanguage } = useTheme();
   const { user, logout } = useAuth();
@@ -56,6 +56,19 @@ const Header = ({ onMenuClick }) => {
       <nav className="flex items-center justify-between h-20 px-4 md:px-8">
         {/* Left side - Mobile Toggle & Search Trigger */}
         <div className="flex items-center gap-4">
+          {/* Desktop Sidebar Toggle */}
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={onToggleSidebar}
+            className="hidden xl:flex p-2.5 rounded-2xl bg-card border border-border/50 hover:bg-muted text-foreground transition-all shadow-sm group"
+            title={isSidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar"}
+          >
+            <Menu 
+                size={22} 
+                className={`transition-transform duration-500 ${isSidebarCollapsed ? 'rotate-180' : ''}`} 
+            />
+          </motion.button>
+
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={onMenuClick}

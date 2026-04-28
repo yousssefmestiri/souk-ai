@@ -5,6 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import Sidebar from './sidebar/Sidebar';
 import Header from './header/Header';
 import StoreBottomNav from './StoreBottomNav';
+import { useSidebar } from '@/context/SidebarContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { motion, AnimatePresence } from 'framer-motion';
 
@@ -35,19 +36,23 @@ const DashboardLayout = () => {
     return <Navigate to="/dashboard/profile" replace />;
   }
 
+  const { isCollapsed, toggleSidebar } = useSidebar();
+
   return (
     <div className={`min-h-screen ${isDarkMode ? 'dark' : ''}`}>
       <div className="flex w-full min-h-screen bg-background transition-colors duration-500">
         {/* Desktop Sidebar */}
-        <div className={`hidden xl:block ${isRTL ? 'order-2' : 'order-1'} transition-all`}>
-          <Sidebar />
+        <div className={`hidden xl:block ${isRTL ? 'order-2' : 'order-1'} transition-all duration-300 ${isCollapsed ? 'w-20' : 'w-[280px]'}`}>
+          <Sidebar isCollapsed={isCollapsed} />
         </div>
 
         {/* Main Content Area */}
-        <div className={`flex-1 transition-all duration-300 ${isRTL ? 'xl:mr-[280px] order-1' : 'xl:ml-[280px] order-2'}`}>
+        <div className={`flex-1 transition-all duration-300 ${isRTL ? (isCollapsed ? 'xl:mr-20' : 'xl:mr-[280px]') + ' order-1' : (isCollapsed ? 'xl:ml-20' : 'xl:ml-[280px]') + ' order-2'}`}>
           {/* Header */}
           <Header
             onMenuClick={() => setMobileMenuOpen(true)}
+            isSidebarCollapsed={isCollapsed}
+            onToggleSidebar={toggleSidebar}
           />
 
           {/* Page Content with Transitions */}

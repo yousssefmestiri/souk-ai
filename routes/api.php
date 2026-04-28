@@ -37,6 +37,7 @@ Route::middleware(['auth:sanctum', 'role:admin'])->prefix('admin')->group(functi
         return \App\Models\User::all(['id', 'name']);
     });
     Route::get('categories/all', [CategoryController::class, 'list']);
+    Route::post('categories/reorder', [CategoryController::class, 'reorder']);
     Route::apiResource('categories', CategoryController::class);
     Route::apiResource('stores', StoreController::class);
     Route::apiResource('products', ProductController::class);
